@@ -98,11 +98,18 @@ const NODE_PM = {
     prune: 'pnpm prune --prod',
   },
   yarn: {
-    manifests: 'package.json yarn.lock',
-    cache: '/usr/local/share/.cache/yarn',
+    // The glob keeps the COPY valid for Yarn 1 projects, which have no .yarnrc.yml.
+    manifests: 'package.json yarn.lock .yarnrc.yml*',
+    cache: '/yarn',
     install: 'yarn install --frozen-lockfile',
     build: 'yarn run build',
-    prune: 'yarn install --frozen-lockfile --production --ignore-scripts --prefer-offline',
+    // Yarn 4 rejects `install --production`; Yarn 1 has no `workspaces focus`.
+    prune: [
+      'case "$(yarn --version)" in \\',
+      '    1.*) yarn install --frozen-lockfile --production --ignore-scripts --prefer-offline ;; \\',
+      '    *) yarn workspaces focus -A --production ;; \\',
+      '  esac',
+    ].join('\n'),
   },
   bun: {
     manifests: 'package.json bun.lock',
@@ -120,10 +127,16 @@ function nodeImage(pm: PackageManager, flavor: Flavor): string {
 
 function nodeBuildSteps(o: GeneratorOptions): string[] {
   const pm = NODE_PM[o.pm];
-  const setup = o.pm === 'pnpm' && block(
+  const setup = (o.pm === 'pnpm' && block(
     'ENV PNPM_HOME=/pnpm CI=true',
     'RUN corepack enable',
-  );
+  )) || (o.pm === 'yarn' && block(
+    '# Corepack runs the Yarn version set by "packageManager" in package.json.',
+    '# Yarn 4 also needs the node-modules linker, because it defaults to Plug\'n\'Play.',
+    'ENV YARN_NODE_LINKER=node-modules YARN_IGNORE_PATH=1 \\',
+    '  YARN_CACHE_FOLDER=/yarn/v1 YARN_GLOBAL_FOLDER=/yarn/berry',
+    'RUN corepack enable',
+  ));
   const install = o.layerCache
     ? block(
         '# Install dependencies first so this layer is reused until the lockfile changes',
