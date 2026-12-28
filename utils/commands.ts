@@ -1,0 +1,523 @@
+/** Commands shown by the CLI cheat sheet. `${NAME}` tokens are filled in from the variable inputs. */
+export interface FlagInfo {
+  name: string
+  desc: string
+}
+
+export interface CommandItem {
+  id: string
+  tool: 'kubectl' | 'docker' | 'compose'
+  category: string
+  title: string
+  description: string
+  command: string
+  safety: 'read-only' | 'modifies' | 'danger'
+  tags: string[]
+  flags?: FlagInfo[]
+}
+
+export const COMMANDS: CommandItem[] = [
+  // --- KUBECTL: Pods & Workloads ---
+  {
+    id: 'k-get-pods-wide',
+    tool: 'kubectl',
+    category: 'Pods & Workloads',
+    title: 'List Pods with Node & IP Details',
+    description: 'List all running and pending pods in the specified namespace with IP, assigned node, and readiness status.',
+    command: 'kubectl get pods -n ${NAMESPACE} -o wide',
+    safety: 'read-only',
+    tags: ['pods', 'status', 'ip', 'node'],
+    flags: [
+      { name: '-n', desc: 'Target namespace' },
+      { name: '-o wide', desc: 'Displays Node, IP, and readiness' },
+    ],
+  },
+  {
+    id: 'k-get-pods-all',
+    tool: 'kubectl',
+    category: 'Pods & Workloads',
+    title: 'List Pods Across Entire Cluster',
+    description: 'Query all pods across all namespaces simultaneously. Crucial for cluster-wide health checks.',
+    command: 'kubectl get pods -A',
+    safety: 'read-only',
+    tags: ['cluster-wide', 'overview'],
+    flags: [{ name: '-A / --all-namespaces', desc: 'Scans all namespaces' }],
+  },
+  {
+    id: 'k-get-not-running',
+    tool: 'kubectl',
+    category: 'Pods & Workloads',
+    title: 'Find Unhealthy & Crashing Pods',
+    description: 'List pods whose phase is Pending, Failed, Succeeded, or Unknown. Pods in CrashLoopBackOff usually still report Running, so check restart counts too.',
+    command: 'kubectl get pods -A --field-selector=status.phase!=Running',
+    safety: 'read-only',
+    tags: ['troubleshooting', 'crashloop', 'errors'],
+    flags: [{ name: '--field-selector', desc: 'Filter by server-side resource fields' }],
+  },
+  {
+    id: 'k-describe-pod',
+    tool: 'kubectl',
+    category: 'Pods & Workloads',
+    title: 'Deep Inspect Pod & Lifecycle Events',
+    description: 'Displays container state, exit codes, volume mounts, resource limits, and event history for diagnosing crashes.',
+    command: 'kubectl describe pod ${POD_NAME} -n ${NAMESPACE}',
+    safety: 'read-only',
+    tags: ['inspect', 'oomkilled', 'events'],
+  },
+  {
+    id: 'k-delete-pod-force',
+    tool: 'kubectl',
+    category: 'Pods & Workloads',
+    title: 'Force Kill Stuck Terminating Pod',
+    description: 'Immediately terminate a stuck pod with zero grace period. Use with caution in production.',
+    command: 'kubectl delete pod ${POD_NAME} -n ${NAMESPACE} --grace-period=0 --force',
+    safety: 'danger',
+    tags: ['force', 'cleanup', 'stuck'],
+    flags: [
+      { name: '--grace-period=0', desc: 'Zero delay before SIGKILL' },
+      { name: '--force', desc: 'Removes the pod from the API without waiting for the kubelet' },
+    ],
+  },
+  {
+    id: 'k-rollout-restart',
+    tool: 'kubectl',
+    category: 'Pods & Workloads',
+    title: 'Zero-Downtime Rolling Restart of Deployment',
+    description: 'Trigger a rolling restart of all pods in a Deployment without changing the deployment spec.',
+    command: 'kubectl rollout restart deployment/${DEPLOYMENT} -n ${NAMESPACE}',
+    safety: 'modifies',
+    tags: ['deployment', 'restart', 'zero-downtime'],
+  },
+  {
+    id: 'k-rollout-status',
+    tool: 'kubectl',
+    category: 'Pods & Workloads',
+    title: 'Track Deployment Rollout Progress',
+    description: 'Block and watch until the deployment update finishes or fails with a timeout.',
+    command: 'kubectl rollout status deployment/${DEPLOYMENT} -n ${NAMESPACE}',
+    safety: 'read-only',
+    tags: ['ci-cd', 'status', 'automation'],
+  },
+  {
+    id: 'k-rollout-undo',
+    tool: 'kubectl',
+    category: 'Pods & Workloads',
+    title: 'Rollback Deployment to Previous Revision',
+    description: 'Instantly revert a bad deployment to the previous stable replica set revision.',
+    command: 'kubectl rollout undo deployment/${DEPLOYMENT} -n ${NAMESPACE}',
+    safety: 'modifies',
+    tags: ['rollback', 'recovery', 'incident'],
+  },
+  {
+    id: 'k-scale-replicas',
+    tool: 'kubectl',
+    category: 'Pods & Workloads',
+    title: 'Manually Scale Deployment Replicas',
+    description: 'Increase or decrease the replica count of an active deployment.',
+    command: 'kubectl scale deployment/${DEPLOYMENT} --replicas=5 -n ${NAMESPACE}',
+    safety: 'modifies',
+    tags: ['scale', 'traffic', 'capacity'],
+    flags: [{ name: '--replicas', desc: 'Target desired replica count' }],
+  },
+
+  // --- KUBECTL: Debugging & Logs ---
+  {
+    id: 'k-logs-tail-f',
+    tool: 'kubectl',
+    category: 'Debugging & Logs',
+    title: 'Stream Live Logs (Follow & Tail)',
+    description: 'Continuously stream real-time logs with the latest 100 lines for immediate debugging.',
+    command: 'kubectl logs -f ${POD_NAME} -n ${NAMESPACE} --tail=100',
+    safety: 'read-only',
+    tags: ['logs', 'stream', 'tail'],
+    flags: [
+      { name: '-f', desc: 'Stream logs continuously' },
+      { name: '--tail', desc: 'Number of recent lines to display' },
+    ],
+  },
+  {
+    id: 'k-logs-previous',
+    tool: 'kubectl',
+    category: 'Debugging & Logs',
+    title: 'View Logs of Crashed/Terminated Container',
+    description: 'Retrieve the logs from the previous instance of a pod that died or was OOMKilled.',
+    command: 'kubectl logs ${POD_NAME} -n ${NAMESPACE} -c ${CONTAINER} --previous',
+    safety: 'read-only',
+    tags: ['crash', 'oom', 'debug'],
+    flags: [
+      { name: '-p / --previous', desc: 'Inspect logs from previous terminated container' },
+      { name: '-c', desc: 'Specify container inside multi-container pod' },
+    ],
+  },
+  {
+    id: 'k-exec-shell',
+    tool: 'kubectl',
+    category: 'Debugging & Logs',
+    title: 'Interactive Shell Inside Running Pod',
+    description: 'Open an interactive sh/bash terminal session inside a container.',
+    command: 'kubectl exec -it ${POD_NAME} -n ${NAMESPACE} -c ${CONTAINER} -- /bin/sh',
+    safety: 'modifies',
+    tags: ['exec', 'ssh', 'terminal', 'debug'],
+    flags: [
+      { name: '-i', desc: 'Pass stdin to container' },
+      { name: '-t', desc: 'Allocate TTY (pseudo-terminal)' },
+    ],
+  },
+  {
+    id: 'k-port-forward',
+    tool: 'kubectl',
+    category: 'Debugging & Logs',
+    title: 'Forward Local Port to Pod or Service',
+    description: 'Access internal cluster applications, Redis, or databases directly from your localhost browser.',
+    command: 'kubectl port-forward pod/${POD_NAME} ${PORT} -n ${NAMESPACE}',
+    safety: 'read-only',
+    tags: ['network', 'localhost', 'proxy'],
+  },
+  {
+    id: 'k-top-pods',
+    tool: 'kubectl',
+    category: 'Debugging & Logs',
+    title: 'View Pod CPU & Memory Resource Metrics',
+    description: 'Inspect live CPU millicores and memory megabytes usage using Metrics Server.',
+    command: 'kubectl top pods -n ${NAMESPACE} --sort-by=memory',
+    safety: 'read-only',
+    tags: ['metrics', 'cpu', 'memory', 'hpa'],
+    flags: [{ name: '--sort-by', desc: 'Sort output by memory or cpu' }],
+  },
+  {
+    id: 'k-debug-ephemeral',
+    tool: 'kubectl',
+    category: 'Debugging & Logs',
+    title: 'Attach Ephemeral Debug Container to Distroless Pod',
+    description: 'Attach a debug container equipped with curl, netstat, and bash to a stripped distroless pod.',
+    command: 'kubectl debug -it ${POD_NAME} -n ${NAMESPACE} --image=nicolaka/netshoot --target=${CONTAINER}',
+    safety: 'modifies',
+    tags: ['distroless', 'netshoot', 'troubleshoot'],
+  },
+
+  // --- KUBECTL: Config & Secrets ---
+  {
+    id: 'k-get-secret-decoded',
+    tool: 'kubectl',
+    category: 'Config & Secrets',
+    title: 'Decode Secret Value Directly to Plaintext',
+    description: 'Extract and decode base64 Kubernetes Secret data keys directly on the CLI.',
+    command: 'kubectl get secret ${SECRET} -n ${NAMESPACE} -o go-template=\'{{range $k, $v := .data}}{{$k}}={{$v | base64decode}}{{"\\n"}}{{end}}\'',
+    safety: 'read-only',
+    tags: ['secret', 'base64', 'decode'],
+    flags: [{ name: '-o go-template', desc: 'Decodes and prints every key in the Secret' }],
+  },
+  {
+    id: 'k-create-secret-generic',
+    tool: 'kubectl',
+    category: 'Config & Secrets',
+    title: 'Create Generic Secret from Literal Values',
+    description: 'Quickly create a Kubernetes secret without manually encoding in base64.',
+    command: 'kubectl create secret generic app-secrets --from-literal=DB_PASS=secret123 -n ${NAMESPACE}',
+    safety: 'modifies',
+    tags: ['secret', 'create', 'credentials'],
+  },
+  {
+    id: 'k-dry-run-yaml',
+    tool: 'kubectl',
+    category: 'Config & Secrets',
+    title: 'Generate YAML Manifest via Client-Side Dry Run',
+    description: 'Generate starter Kubernetes manifest YAML without applying it to the cluster.',
+    command: 'kubectl create deployment ${DEPLOYMENT} --image=${IMAGE} --dry-run=client -o yaml > deployment.yaml',
+    safety: 'read-only',
+    tags: ['yaml', 'generator', 'dry-run'],
+    flags: [
+      { name: '--dry-run=client', desc: 'Run locally without cluster contact' },
+      { name: '-o yaml', desc: 'Output clean YAML manifest' },
+    ],
+  },
+
+  // --- KUBECTL: Cluster Admin & Nodes ---
+  {
+    id: 'k-top-nodes',
+    tool: 'kubectl',
+    category: 'Cluster Admin',
+    title: 'View Node CPU & RAM Consumption',
+    description: 'Quickly identify overworked or bottlenecked worker nodes in your cluster.',
+    command: 'kubectl top nodes --sort-by=cpu',
+    safety: 'read-only',
+    tags: ['nodes', 'cluster', 'capacity'],
+  },
+  {
+    id: 'k-drain-node',
+    tool: 'kubectl',
+    category: 'Cluster Admin',
+    title: 'Drain Node Safely for Maintenance',
+    description: 'Evict all running pods from a node so it can be safely upgraded or replaced.',
+    command: 'kubectl drain ${NODE} --ignore-daemonsets --delete-emptydir-data',
+    safety: 'danger',
+    tags: ['maintenance', 'upgrade', 'drain'],
+    flags: [
+      { name: '--ignore-daemonsets', desc: 'Preserves cluster-wide system daemon pods' },
+      { name: '--delete-emptydir-data', desc: 'Continues even if pods have temporary emptyDir storage' },
+    ],
+  },
+  {
+    id: 'k-cordon-node',
+    tool: 'kubectl',
+    category: 'Cluster Admin',
+    title: 'Cordon Node (Mark Unschedulable)',
+    description: 'Prevent the Kubernetes scheduler from assigning new pods to the target node.',
+    command: 'kubectl cordon ${NODE}',
+    safety: 'modifies',
+    tags: ['cordon', 'unschedulable'],
+  },
+  {
+    id: 'k-change-context',
+    tool: 'kubectl',
+    category: 'Cluster Admin',
+    title: 'Switch Active Kubeconfig Cluster Context',
+    description: 'Switch your active kubectl context between dev, staging, and production clusters.',
+    command: 'kubectl config use-context ${CONTEXT}',
+    safety: 'modifies',
+    tags: ['context', 'kubeconfig', 'auth'],
+  },
+
+  // --- DOCKER: Containers ---
+  {
+    id: 'd-run-detached',
+    tool: 'docker',
+    category: 'Containers',
+    title: 'Run Container Detached with Port & Restart Policy',
+    description: 'Start a container in background with port mapping, named container, and automatic restart on crash.',
+    command: 'docker run -d --name ${CONTAINER} -p ${PORT} --restart unless-stopped ${IMAGE}',
+    safety: 'modifies',
+    tags: ['run', 'daemon', 'start'],
+    flags: [
+      { name: '-d', desc: 'Run in background (detached)' },
+      { name: '-p', desc: 'Host:Container port binding' },
+      { name: '--restart', desc: 'Auto restart on server reboot or crash' },
+    ],
+  },
+  {
+    id: 'd-ps-all',
+    tool: 'docker',
+    category: 'Containers',
+    title: 'List All Containers Including Stopped',
+    description: 'Inspect active and exited containers along with exit codes and ports.',
+    command: 'docker ps -a --format "table {{.ID}}\\t{{.Names}}\\t{{.Status}}\\t{{.Ports}}"',
+    safety: 'read-only',
+    tags: ['ps', 'status', 'list'],
+    flags: [
+      { name: '-a', desc: 'Show all stopped and running containers' },
+      { name: '--format', desc: 'Custom table column formatting' },
+    ],
+  },
+  {
+    id: 'd-logs-tail-f',
+    tool: 'docker',
+    category: 'Containers',
+    title: 'Stream Container Logs with Timestamps',
+    description: 'Follow live output from stdout/stderr with exact timestamps and last 100 lines.',
+    command: 'docker logs -f --tail 100 -t ${CONTAINER}',
+    safety: 'read-only',
+    tags: ['logs', 'tail', 'timestamps'],
+    flags: [
+      { name: '-f', desc: 'Follow log stream' },
+      { name: '-t', desc: 'Include RFC3339 timestamps' },
+      { name: '--tail', desc: 'Limit lines from the end' },
+    ],
+  },
+  {
+    id: 'd-exec-bash',
+    tool: 'docker',
+    category: 'Containers',
+    title: 'Interactive Shell Inside Container',
+    description: 'Spawn a live bash/sh session inside a running Docker container.',
+    command: 'docker exec -it ${CONTAINER} sh',
+    safety: 'modifies',
+    tags: ['exec', 'sh', 'shell'],
+    flags: [
+      { name: '-i', desc: 'Keep STDIN open' },
+      { name: '-t', desc: 'Allocate a pseudo-TTY' },
+    ],
+  },
+  {
+    id: 'd-stats-stream',
+    tool: 'docker',
+    category: 'Containers',
+    title: 'Live CPU, RAM & Network I/O Stream',
+    description: 'Live performance dashboard of all running Docker containers.',
+    command: 'docker stats',
+    safety: 'read-only',
+    tags: ['stats', 'metrics', 'memory', 'cpu'],
+  },
+  {
+    id: 'd-stop-all',
+    tool: 'docker',
+    category: 'Containers',
+    title: 'Gracefully Stop All Running Containers',
+    description: 'Send SIGTERM followed by SIGKILL to all active containers.',
+    command: 'docker stop $(docker ps -q)',
+    safety: 'modifies',
+    tags: ['stop', 'cleanup'],
+  },
+
+  // --- DOCKER: Images ---
+  {
+    id: 'd-build-no-cache',
+    tool: 'docker',
+    category: 'Images',
+    title: 'Build Image Without Cache',
+    description: 'Force a complete rebuild from scratch, pulling fresh base layers and dependencies.',
+    command: 'docker build --no-cache --pull -t ${REPOSITORY}:${TAG} -f Dockerfile .',
+    safety: 'modifies',
+    tags: ['build', 'no-cache', 'dockerfile'],
+    flags: [
+      { name: '--no-cache', desc: 'Ignore cached image layers' },
+      { name: '--pull', desc: 'Always fetch the newest base image' },
+      { name: '-t', desc: 'Tag image name and version' },
+    ],
+  },
+  {
+    id: 'd-prune-images',
+    tool: 'docker',
+    category: 'Images',
+    title: 'Delete All Dangling & Unused Images',
+    description: 'Reclaim gigabytes of disk space by deleting unused and untagged intermediate layers.',
+    command: 'docker image prune -a --force',
+    safety: 'danger',
+    tags: ['prune', 'cleanup', 'disk-space'],
+    flags: [
+      { name: '-a', desc: 'Remove every image not used by a container' },
+      { name: '--force', desc: 'Do not prompt for confirmation' },
+    ],
+  },
+  {
+    id: 'd-history-layers',
+    tool: 'docker',
+    category: 'Images',
+    title: 'Inspect Docker Image Layer Sizes',
+    description: 'Identify large layers and bloated steps in your Dockerfile to optimize image footprint.',
+    command: 'docker history --human=true ${IMAGE}',
+    safety: 'read-only',
+    tags: ['inspect', 'layers', 'size', 'optimize'],
+  },
+
+  // --- DOCKER: Volumes & Networks ---
+  {
+    id: 'd-volume-prune',
+    tool: 'docker',
+    category: 'Volumes & Networks',
+    title: 'Remove All Unattached Storage Volumes',
+    description: 'Permanently remove all anonymous or named Docker volumes not connected to a container.',
+    command: 'docker volume prune -a -f',
+    safety: 'danger',
+    tags: ['volume', 'disk', 'prune'],
+  },
+  {
+    id: 'd-network-inspect',
+    tool: 'docker',
+    category: 'Volumes & Networks',
+    title: 'Inspect Containers Attached to Network Bridge',
+    description: 'List all containers and their assigned internal IPs within a Docker network.',
+    command: 'docker network inspect bridge',
+    safety: 'read-only',
+    tags: ['network', 'ip', 'dns'],
+  },
+  {
+    id: 'd-system-prune',
+    tool: 'docker',
+    category: 'Maintenance',
+    title: 'Nuclear System Cleanup (Containers, Images, Networks)',
+    description: 'Reclaim maximum disk space by removing stopped containers, unused networks, all unused images, and anonymous volumes.',
+    command: 'docker system prune -a --volumes -f',
+    safety: 'danger',
+    tags: ['nuclear', 'clean', 'disk', 'free-space'],
+    flags: [
+      { name: '-a', desc: 'Prune all unused images, not just dangling' },
+      { name: '--volumes', desc: 'Prune unused anonymous volumes too' },
+    ],
+  },
+
+  // --- COMPOSE: Lifecycle & Operations ---
+  {
+    id: 'dc-up-build',
+    tool: 'compose',
+    category: 'Lifecycle',
+    title: 'Build and Start All Services Detached',
+    description: 'Rebuild images if changed and start containers in background with isolated network.',
+    command: 'docker compose -f ${COMPOSE_FILE} up -d --build',
+    safety: 'modifies',
+    tags: ['up', 'build', 'daemon'],
+    flags: [
+      { name: '-d', desc: 'Detached background mode' },
+      { name: '--build', desc: 'Rebuild images before starting' },
+    ],
+  },
+  {
+    id: 'dc-down-volumes',
+    tool: 'compose',
+    category: 'Lifecycle',
+    title: 'Tear Down Stack & Wipe Volumes',
+    description: 'Stop and remove all containers, networks, and named storage volumes declared in compose.',
+    command: 'docker compose -f ${COMPOSE_FILE} down -v --remove-orphans',
+    safety: 'danger',
+    tags: ['down', 'destroy', 'clean'],
+    flags: [
+      { name: '-v', desc: 'Remove named volumes declared in compose file' },
+      { name: '--remove-orphans', desc: 'Clean containers not defined in compose' },
+    ],
+  },
+  {
+    id: 'dc-logs-service',
+    tool: 'compose',
+    category: 'Operations',
+    title: 'Stream Logs for Specific Service',
+    description: 'Filter real-time log output for a single target service rather than entire multi-container stack.',
+    command: 'docker compose -f ${COMPOSE_FILE} logs -f --tail=100 ${SERVICE}',
+    safety: 'read-only',
+    tags: ['logs', 'service', 'stream'],
+  },
+  {
+    id: 'dc-exec-service',
+    tool: 'compose',
+    category: 'Operations',
+    title: 'Execute Command Inside Service Container',
+    description: 'Execute interactive bash/sh inside the running instance of a compose service.',
+    command: 'docker compose -f ${COMPOSE_FILE} exec ${SERVICE} sh',
+    safety: 'modifies',
+    tags: ['exec', 'sh', 'debug'],
+  },
+  {
+    id: 'dc-restart-service',
+    tool: 'compose',
+    category: 'Operations',
+    title: 'Restart Single Service Without Downtime to Others',
+    description: 'Restart only the target service without stopping databases or cache containers.',
+    command: 'docker compose -f ${COMPOSE_FILE} restart ${SERVICE}',
+    safety: 'modifies',
+    tags: ['restart', 'isolated'],
+  },
+]
+
+export const DEFAULT_VARIABLES: Record<string, string> = {
+  NAMESPACE: 'default',
+  POD_NAME: 'my-app-pod',
+  DEPLOYMENT: 'my-app-deploy',
+  CONTAINER: 'app',
+  IMAGE: 'nginx:alpine',
+  SERVICE: 'my-service',
+  PORT: '8080:80',
+  NODE: 'node-1',
+  SECRET: 'my-secret',
+  CONTEXT: 'staging',
+  REPOSITORY: 'my-app',
+  TAG: 'latest',
+  COMPOSE_FILE: 'docker-compose.yml',
+};
+
+/** Names of the variables a command template uses. */
+export function variablesIn(template: string): string[] {
+  return [...template.matchAll(/\$\{(\w+)\}/g)].map(match => match[1]!);
+}
+
+export function fillCommand(template: string, variables: Record<string, string>): string {
+  // A replacer function keeps `$&`-style sequences in user input literal.
+  return template.replace(/\$\{(\w+)\}/g, (_, key: string) => variables[key]?.trim() || `<${key}>`);
+}

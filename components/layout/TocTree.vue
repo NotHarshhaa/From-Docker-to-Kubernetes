@@ -24,6 +24,8 @@
 <script setup lang="ts">
 import type { TocLink } from '@ztl-uwu/nuxt-content';
 
+defineOptions({ name: 'TocTree' });
+
 defineProps<{
   links: TocLink[];
   level: number;

@@ -7,9 +7,9 @@ icon: lucide:newspaper
 ::hero-alt
 ---
 announcement:
-icon: lucide:newspaper
-to: /blog/v2-4
-title: from-docker-to-kubernetes v2.4.0 released!
+  icon: lucide:newspaper
+  to: /blog/v2-4
+  title: v2.4.0 is out
 ---
 
 #title
