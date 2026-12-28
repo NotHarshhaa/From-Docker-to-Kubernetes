@@ -1,3 +1,5 @@
+import { usedIcons } from './build/usedIcons';
+
 const isVercel = Boolean(process.env.VERCEL);
 
 export default defineNuxtConfig({
@@ -45,6 +47,13 @@ export default defineNuxtConfig({
   image: {
     // Images are already small, so skip Vercel's metered image optimization.
     provider: 'none',
+  },
+  icon: {
+    serverBundle: {
+      // The full logos set is 8.8 MB for a handful of icons, enough to run a
+      // 2 GB build out of memory, so bundle only the ones the site uses.
+      collections: ['lucide', 'lucide-lab', 'vscode-icons', usedIcons('logos')],
+    },
   },
   sourcemap: { server: false, client: false },
   // Content only changes on deploy, so pages are prerendered to static files.
