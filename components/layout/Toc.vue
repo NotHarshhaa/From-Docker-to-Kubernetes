@@ -8,9 +8,8 @@
     <div class="flex h-[calc(100vh-6.5rem)] flex-col gap-6 py-2">
       <!-- TOC Headings List -->
       <div v-if="toc?.links.length">
-        <div class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground/80">
-          <Icon name="lucide:align-left" class="size-3.5 text-primary" />
-          <span>{{ $t(title) }}</span>
+        <div class="mb-3 text-sm font-semibold">
+          {{ $t(title) }}
         </div>
         <LayoutTocTree
           :links="toc.links.filter((x: any) => x.id !== 'hide-toc')"
@@ -41,15 +40,6 @@
           />
         </NuxtLinkLocale>
 
-        <!-- Back to Top button -->
-        <button
-          type="button"
-          class="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors group pt-1.5 w-full text-left cursor-pointer"
-          @click="scrollToTop"
-        >
-          <Icon name="lucide:arrow-up" class="size-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
-          <span>Back to top</span>
-        </button>
       </div>
 
       <!-- Icon Links -->
@@ -59,14 +49,10 @@
           :key="i"
           :to="localePath(link.to)"
           :target="link.target"
+          :aria-label="linkLabel(link.to)"
+          class="focus-ring hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md"
         >
-          <UiButton size="icon" variant="ghost" class="size-7 rounded-lg hover:bg-accent">
-            <SmartIcon
-              v-if="link.icon"
-              :name="link.icon"
-              :size="15"
-            />
-          </UiButton>
+          <SmartIcon v-if="link.icon" :name="link.icon" :size="15" />
         </NuxtLinkLocale>
       </div>
 
@@ -77,9 +63,9 @@
 
   <!-- Mobile Collapsible TOC -->
   <UiCollapsible
-    v-else
+    v-else-if="toc?.links?.length"
     v-model:open="isOpen"
-    class="block w-full text-sm lg:hidden bg-muted/20 border-b border-border/60"
+    class="block w-full text-sm lg:hidden bg-background"
   >
     <UiCollapsibleTrigger class="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground hover:text-foreground">
       <span class="flex items-center gap-2">
@@ -93,7 +79,7 @@
       />
     </UiCollapsibleTrigger>
     <UiCollapsibleContent class="px-4 pb-3 pt-1">
-      <LayoutTocTree :links="toc.links" :level="0" />
+      <LayoutTocTree :links="toc.links.filter((x: any) => x.id !== 'hide-toc')" :level="0" @click="isOpen = false" />
     </UiCollapsibleContent>
   </UiCollapsible>
 </template>
@@ -112,6 +98,10 @@ const carbonAdsEnabled = computed(
 
 const isOpen = ref(false);
 
+function linkLabel(url: string) {
+  return URL.canParse(url) ? new URL(url).hostname : url;
+}
+
 const { url, enabledToc, text, icon } = useEditLink();
 
 const links = computed(
@@ -128,8 +118,4 @@ const links = computed(
     return configLinks;
   },
 );
-
-function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
 </script>

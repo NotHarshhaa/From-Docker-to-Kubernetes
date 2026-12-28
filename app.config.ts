@@ -15,13 +15,13 @@ export default defineAppConfig({
     },
     theme: {
       customizable: true,
-      color: "zinc",
-      radius: 1,
+      color: "blue",
+      radius: 0.5,
     },
     banner: {
       enable: true,
       showClose: true,
-      content: "🚀 **v2.4.0 is live!** Explore 80+ production guides for Docker & Kubernetes →",
+      content: "v2.4.0 is live: explore 80+ production guides for Docker & Kubernetes",
       to: "/blog/v2-4",
       target: "_self",
       border: true,
@@ -50,21 +50,21 @@ export default defineAppConfig({
               title: "Getting Started",
               to: "/getting-started/introduction",
               description:
-                "A hands-on learning open source learning platform to help you master containerization and orchestration with Docker to Kubernetes.",
+                "Set up your environment and see how the curriculum is organised.",
               icon: "lucide:rocket",
             },
             {
               title: "Docker",
               to: "/learn-docker/docker/containers",
               description:
-                "Explore all about Docker containers. From basic to advanced. From single container to multi-container applications.",
+                "From your first container to multi-service applications.",
               icon: "lucide:container",
             },
             {
               title: "Kubernetes",
               to: "/learn-kubernetes/kubernetes/architecture",
               description:
-                "Explore all about Kubernetes. From basic to advanced. From single node to multi-node applications.",
+                "From cluster architecture to production operations.",
               icon: "lucide:ship-wheel",
             },
           ],
@@ -155,11 +155,6 @@ export default defineAppConfig({
         {
           icon: "lucide:coffee",
           to: "https://ko-fi.com/NotHarshhaa",
-          target: "_blank",
-        },
-        {
-          icon: "lucide:github",
-          to: "https://github.com/NotHarshhaa/from-docker-to-kubernetes",
           target: "_blank",
         },
       ],
@@ -283,7 +278,7 @@ export default defineAppConfig({
     },
     toc: {
       enable: true,
-      enableInMobile: false,
+      enableInMobile: true,
       enableInHomepage: false,
       title: "On this page",
       links: [

@@ -4,7 +4,7 @@
     <div v-if="link.children">
       <template v-if="folderStyle === 'group'">
         <div
-          class="text-muted-foreground/80 mt-3 mb-1 flex items-center gap-2 rounded-md px-2 text-[11px] font-bold uppercase tracking-wider outline-none"
+          class="text-muted-foreground mb-1 mt-3 flex items-center gap-2 px-2 text-xs font-semibold"
           :class="[link.navTruncate !== false && 'h-7']"
         >
           <LayoutAsideTreeItemButton :link />
@@ -15,6 +15,7 @@
         <button
           class="text-foreground/80 hover:bg-muted/70 hover:text-foreground flex w-full cursor-pointer items-center gap-2 rounded-lg p-2 text-left text-sm transition-colors duration-150"
           :class="[link.navTruncate !== false && 'h-8']"
+          :aria-expanded="isOpen"
           @click="isOpen = !isOpen"
         >
           <SmartIcon
@@ -40,10 +41,11 @@
     <NuxtLinkLocale
       v-else
       :to="link._path"
+      :aria-current="isActive ? 'page' : undefined"
       class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-all duration-150"
       :class="[
         isActive
-          ? 'bg-primary/10 text-primary font-semibold shadow-xs ring-1 ring-primary/20'
+          ? 'bg-primary/10 text-primary font-medium'
           : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
         link.navTruncate !== false && 'h-8',
       ]"
@@ -67,7 +69,7 @@ const collapsed = useCollapsedMap();
 const route = useRoute();
 
 function defaultOpen() {
-  if (route.path.includes(link._path))
+  if (route.path === link._path || route.path.startsWith(`${link._path}/`))
     return true;
   if (link.collapse !== undefined)
     return !link.collapse;
@@ -75,7 +77,8 @@ function defaultOpen() {
   return level < collapseLevel && !collapse;
 }
 
-const isOpen = ref(collapsed.value.get(link._path) || defaultOpen());
+// `??` keeps a folder closed once the reader has closed it.
+const isOpen = ref(collapsed.value.get(link._path) ?? defaultOpen());
 
 watch(isOpen, (v) => {
   collapsed.value.set(link._path, v);

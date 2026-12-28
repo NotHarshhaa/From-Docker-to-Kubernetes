@@ -1,19 +1,16 @@
 <template>
-  <div class="flex items-center">
+  <div>
     <NuxtLinkLocale
       v-if="logo.light && logo.dark"
       :to="localePath('/')"
-      class="group flex items-center gap-2.5 transition-all duration-200"
+      class="focus-ring flex items-center gap-2.5 rounded-md"
+      :aria-label="`${title} home`"
     >
-      <div class="relative flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
-        <NuxtImg :src="logo.light" class="h-7 w-auto dark:hidden" alt="From Docker to Kubernetes" />
-        <NuxtImg :src="logo.dark" class="hidden h-7 w-auto dark:block" alt="From Docker to Kubernetes" />
-      </div>
-      <span v-if="showTitle && title" class="font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
-        {{ $t(title) }}
-      </span>
-      <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 tracking-wide">
-        v2.4
+      <img :src="logo.light" width="28" height="28" class="size-7 shrink-0 dark:hidden" alt="">
+      <img :src="logo.dark" width="28" height="28" class="hidden size-7 shrink-0 dark:block" alt="">
+      <span v-if="showTitle && title" class="whitespace-nowrap text-sm font-semibold sm:text-base">
+        <span class="sm:hidden">Docker to K8s</span>
+        <span class="hidden sm:inline">{{ $t(title) }}</span>
       </span>
     </NuxtLinkLocale>
   </div>
